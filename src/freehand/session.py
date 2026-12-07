@@ -848,6 +848,7 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
            f"{cfg.get('model')} · started {s.get('created')}", ""]
     fence = "````"
     open_console = False
+    user_starts: list[int] = []
     from freehand import export
     known = export._known_calls(d)
     try:
@@ -863,6 +864,8 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
         if open_console and kind in ("user", "assistant", "tool_call", "transcript_edit", "interrupt"):
             out += [fence, ""]
             open_console = False
+        if kind == "user" and not ev.get("context_only") and not ev.get("queued"):
+            user_starts.append(len(out))
         if kind == "user" and not ev.get("context_only"):
             text = export.user_text(str(ev.get("text", "")))
             out += ["## You" + (" (queued while the model worked)" if ev.get("queued") else ""), "", text, ""]
@@ -905,6 +908,13 @@ def export_markdown(d: Path, max_output_lines: int = 60) -> str:
             out += [f"> ↺ {who} the context: {note}", ""]
         elif kind == "interrupt":
             out += ["> ⏹ interrupted", ""]
+        elif kind == "rewind":
+            # The raw journal keeps abandoned turns; the exported conversation must cut them as export.timeline does.
+            n = int(ev.get("users") or 0)
+            if n < len(user_starts):
+                del out[user_starts[n]:]
+                del user_starts[n:]
+                open_console = False
     if open_console:
         out += [fence, ""]
     m = meta

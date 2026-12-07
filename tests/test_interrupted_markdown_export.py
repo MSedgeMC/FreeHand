@@ -25,3 +25,24 @@ def test_markdown_export_closes_a_command_that_never_received_a_result(tmp_path,
     assert any(token.type == "inline" and "1 model calls" in token.content for token in tokens)
     if continued:
         assert any(token.type == "inline" and token.content == "The command was stopped." for token in tokens)
+
+
+def test_markdown_export_omits_the_conversation_removed_by_a_rewind(tmp_path):
+    saved = session.create(tmp_path, interactive=True)
+    (saved / "log").mkdir(exist_ok=True)
+    entries = [
+        {"kind": "user", "text": "Keep this question"},
+        {"kind": "assistant", "text": "Keep this answer"},
+        {"kind": "user", "text": "Abandoned question"},
+        {"kind": "assistant", "text": "Abandoned answer"},
+        {"kind": "rewind", "users": 1},
+        {"kind": "user", "text": "Replacement question"},
+        {"kind": "assistant", "text": "Replacement answer"},
+    ]
+    (saved / "log" / "journal.jsonl").write_text("\n".join(json.dumps(item) for item in entries))
+
+    text = session.export_markdown(saved)
+
+    assert "Keep this question" in text and "Keep this answer" in text
+    assert "Replacement question" in text and "Replacement answer" in text
+    assert "Abandoned question" not in text and "Abandoned answer" not in text
