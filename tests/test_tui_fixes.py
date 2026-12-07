@@ -6,6 +6,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -743,6 +745,28 @@ def test_commands_of_your_own_are_in_the_menu_and_send_their_text(tmp_path):
     finally:
         srv.close()
     assert len(srv.requests) == 2
+
+
+def test_failed_clipboard_command_is_silent_and_falls_through(monkeypatch):
+    calls, osc52 = [], []
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    monkeypatch.setattr(shutil, "which",
+                        lambda name: f"/usr/bin/{name}" if name in {"wl-copy", "xclip"} else None)
+
+    def run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        if cmd[0] == "wl-copy":
+            raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    output = SimpleNamespace(write_raw=osc52.append, flush=lambda: None)
+    tui.copy_to_clipboard("copy me", output)
+
+    assert [cmd for cmd, _ in calls] == [["wl-copy"], ["xclip", "-selection", "clipboard"]]
+    for _, kwargs in calls:
+        assert kwargs == {"input": b"copy me", "timeout": 2, "check": True,
+                          "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    assert not osc52
 
 
 def test_copy_takes_an_earlier_reply_or_a_code_block(tmp_path, monkeypatch):
