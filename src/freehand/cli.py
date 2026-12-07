@@ -981,6 +981,18 @@ def _fmt_bytes(n: int) -> str:
     return f"{n} B"
 
 
+def _proxy_display(value: str) -> str:
+    """Remove user information from a proxy URL before it is shown in a support diagnostic."""
+    import urllib.parse
+    has_scheme = "://" in value
+    parsed = urllib.parse.urlsplit(value if has_scheme else f"//{value}")
+    if "@" not in parsed.netloc:
+        return value
+    netloc = "***@" + parsed.netloc.rsplit("@", 1)[1]
+    redacted = urllib.parse.urlunsplit(parsed._replace(netloc=netloc))
+    return redacted if has_scheme else redacted[2:]
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     """Offline environment and security self-check: zero API calls, zero cost."""
     import os as _os
@@ -1020,7 +1032,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             safe = (mode & 0o077) == 0
             row(safe, fname, f"mode {oct(mode)}" + ("" if safe else f" (too open; run `chmod 600 {fp}`)"))
     # 4. Proxy & tools
-    proxies = [f"{k}={_os.environ[k]}" for k in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY")
+    proxies = [f"{k}={_proxy_display(_os.environ[k])}" for k in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY")
                if _os.environ.get(k)]
     row(True, "proxy", ", ".join(proxies) if proxies else "none")
     editor = _os.environ.get("VISUAL") or _os.environ.get("EDITOR") or "unset"
