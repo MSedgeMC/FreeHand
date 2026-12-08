@@ -983,14 +983,13 @@ def _fmt_bytes(n: int) -> str:
 
 def _proxy_display(value: str) -> str:
     """Remove user information from a proxy URL before it is shown in a support diagnostic."""
-    import urllib.parse
-    has_scheme = "://" in value
-    parsed = urllib.parse.urlsplit(value if has_scheme else f"//{value}")
-    if "@" not in parsed.netloc:
-        return value
-    netloc = "***@" + parsed.netloc.rsplit("@", 1)[1]
-    redacted = urllib.parse.urlunsplit(parsed._replace(netloc=netloc))
-    return redacted if has_scheme else redacted[2:]
+    import re
+    scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value)
+    start = scheme.end() if scheme else 0
+    # Up to the last "@", as urllib reads a proxy: a password may hold "#", "?", "/" or "@" without being encoded,
+    # and such a setting works. Nothing is parsed, so a malformed value is shown rather than stopping the check.
+    at = value.rfind("@")
+    return f"{value[:start]}***{value[at:]}" if at >= start else value
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
