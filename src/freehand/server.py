@@ -1298,7 +1298,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts == ["api", "settings"]:
             self.json(hub.settings(hub.location(query)))
         elif parts == ["api", "search"]:
-            q = str(query.get("q") or "")[:200]
+            q = str(query.get("q") or "")
 
             def disconnected() -> bool:
                 # A superseded fetch may already have gone away while the shared index was warming up.
